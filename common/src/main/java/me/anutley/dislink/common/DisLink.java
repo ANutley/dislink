@@ -24,6 +24,7 @@
 
 package me.anutley.dislink.common;
 
+import club.minnced.discord.webhook.WebhookClient;
 import me.anutley.dislink.common.config.*;
 import me.anutley.dislink.common.listener.MessageListener;
 import me.anutley.dislink.common.logger.DisLinkLogger;
@@ -34,6 +35,9 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
 
 import java.io.File;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class DisLink {
 
@@ -44,6 +48,8 @@ public class DisLink {
     private final ConfigLoader configLoader;
     private final JDA jda;
     private final SettingsUtil settingsUtil;
+
+    private final Map<String, WebhookClient> webhookClients = new ConcurrentHashMap<>();
 
     public DisLink(DisLinkLogger logger, File dataFolder) {
         this.logger = logger;
@@ -65,6 +71,10 @@ public class DisLink {
 
         this.settingsUtil = new SettingsUtil(this);
 
+    }
+
+    public Map<String, WebhookClient> webhookClients() {
+        return webhookClients;
     }
 
     public DisLinkLogger logger() {
@@ -89,6 +99,31 @@ public class DisLink {
 
     public SettingsUtil settingsUtil() {
         return settingsUtil;
+    }
+
+    public void shutdown() {
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+        jda.shutdown();
+        try {
+            if (!jda.awaitShutdown(Duration.ofSeconds(5))) {
+                jda.shutdownNow();
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            jda.shutdownNow();
+        }
+        closeWebhookClients();
+    }
+
+    public void closeWebhookClients() {
+        for (WebhookClient client : webhookClients.values()) {
+            client.close();
+        }
+        webhookClients.clear();
     }
 
     public void debug(String message) {
