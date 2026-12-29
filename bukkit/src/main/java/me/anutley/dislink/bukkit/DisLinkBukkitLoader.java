@@ -28,11 +28,18 @@ import me.anutley.dislink.common.DisLink;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class DisLinkBukkitLoader extends JavaPlugin {
+    private DisLink dislink;
+
     @Override
     public void onEnable() {
-        new DisLink(
+        dislink = new DisLink(
                 new DisLinkBukkitLogger(getLogger()),
                 getDataFolder()
         );
+    }
+
+    @Override
+    public void onDisable() {
+        dislink.shutdown();
     }
 }

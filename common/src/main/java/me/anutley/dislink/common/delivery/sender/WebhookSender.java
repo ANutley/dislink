@@ -24,6 +24,7 @@
 
 package me.anutley.dislink.common.delivery.sender;
 
+import club.minnced.discord.webhook.WebhookClient;
 import club.minnced.discord.webhook.WebhookClientBuilder;
 import club.minnced.discord.webhook.receive.ReadonlyMessage;
 import club.minnced.discord.webhook.send.AllowedMentions;
@@ -45,7 +46,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 
-public class WebhookSender extends MessageSender<WebhookClientBuilder, DisLinkWebhookMessageBuilder> {
+public class WebhookSender extends MessageSender<WebhookClient, DisLinkWebhookMessageBuilder> {
 
     private final String DISLINK_BRIDGE_WEBHOOK_NAME = "Dislink Bridge Webhook";
     public WebhookSender(DisLink disLink, ChannelPairConfig pairConfig, ChannelConfig originChannel, ChannelConfig destinationChannel, Message message) {
@@ -53,7 +54,7 @@ public class WebhookSender extends MessageSender<WebhookClientBuilder, DisLinkWe
     }
 
     @Override
-    public CompletableFuture<WebhookClientBuilder> prepare() {
+    public CompletableFuture<WebhookClient> prepare() {
 
         Matcher webhookMatcher = Webhook.WEBHOOK_URL.matcher(originChannel.webhookUrl());
         User author = message.getAuthor();
@@ -85,7 +86,7 @@ public class WebhookSender extends MessageSender<WebhookClientBuilder, DisLinkWe
                                     .forEach(webhook -> webhook.delete().queue());
                         }
 
-                        return createWebhookClientBuilder(destinationChannel.webhookUrl());
+                        return registerWebhookClient(destinationChannel.webhookUrl());
                     } else { // none were found we have to create our own
 
                         if (disLink.configManager().mainConfig().cleanUpOldWebhooks()) {
@@ -104,7 +105,7 @@ public class WebhookSender extends MessageSender<WebhookClientBuilder, DisLinkWe
                             destinationChannel.webhookUrl(webhook.getUrl());
                             disLink.configLoader().saveConfig("channels.conf", disLink.configLoader().channelNode(), ChannelsConfig.class, disLink.configManager().channelsConfig());
 
-                            return createWebhookClientBuilder(webhook.getUrl());
+                            return registerWebhookClient(webhook.getUrl());
                         } catch (ErrorResponseException errorResponseException) {
 
                             ErrorResponse errorResponse = errorResponseException.getErrorResponse();
@@ -129,19 +130,15 @@ public class WebhookSender extends MessageSender<WebhookClientBuilder, DisLinkWe
     }
 
     @Override
-    public Long send(WebhookClientBuilder deliveryMethod, DisLinkWebhookMessageBuilder webhookMessageBuilder) throws ExecutionException, InterruptedException {
-        if (destinationChannel().getType().isThread())
-            deliveryMethod.setThreadId(Long.parseLong(destinationChannel.channelId()));
+    public Long send(WebhookClient deliveryMethod, DisLinkWebhookMessageBuilder webhookMessageBuilder) throws ExecutionException, InterruptedException {
 
-        return deliveryMethod.build()
-                .send(webhookMessageBuilder.build())
+        return deliveryMethod.send(webhookMessageBuilder.build())
                 .get().getId();
     }
 
     @Override
-    public void edit(WebhookClientBuilder deliveryMethod, long messageId, DisLinkWebhookMessageBuilder messageBuilder) {
-        deliveryMethod.build()
-                .edit(messageId, messageBuilder.build())
+    public void edit(WebhookClient deliveryMethod, long messageId, DisLinkWebhookMessageBuilder messageBuilder) {
+        deliveryMethod.edit(messageId, messageBuilder.build())
                 .thenApplyAsync(ReadonlyMessage::getId);
     }
 
@@ -159,6 +156,17 @@ public class WebhookSender extends MessageSender<WebhookClientBuilder, DisLinkWe
     private WebhookClientBuilder createWebhookClientBuilder(String webhookUrl) {
         return new WebhookClientBuilder(webhookUrl)
                 .setAllowedMentions(allowedMentions());
+    }
+
+    // registers onto webhookClients map
+    private WebhookClient registerWebhookClient(String url) {
+        return disLink.webhookClients().computeIfAbsent(destinationChannel().getType().isThread() ? url + "#" + destinationChannel.channelId() : url, k -> {
+            WebhookClientBuilder builder = createWebhookClientBuilder(url);
+            if (destinationChannel().getType().isThread())
+                builder.setThreadId(Long.parseLong(destinationChannel.channelId()));
+
+            return builder.build();
+        });
     }
 
     public AllowedMentions allowedMentions() {
