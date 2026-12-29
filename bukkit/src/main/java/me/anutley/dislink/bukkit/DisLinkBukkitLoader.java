@@ -40,10 +40,6 @@ public class DisLinkBukkitLoader extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (dislink == null) {
-            this.getLogger().warning("DisLink never started, nothing to shut down.");
-        } else {
-            dislink.shutdown();
-        }
+        dislink.shutdown();
     }
 }
