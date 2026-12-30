@@ -30,9 +30,11 @@ import java.io.File;
 
 public class DisLinkStandaloneLoader {
     public static void main(String[] args) {
-        new DisLink(
+        DisLink dislink = new DisLink(
                 new DisLinkStandaloneLogger(),
                 new File(("./config"))
         );
+
+        Runtime.getRuntime().addShutdownHook(new Thread(dislink::shutdown, "DisLink-Shutdown"));
     }
 }
